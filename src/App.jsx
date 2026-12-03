@@ -20,7 +20,7 @@ import './App.css'
 import * as dashjs from 'dashjs'
 
 // TODO Actividad 7: importar Peer de peerjs
-// import Peer from 'peerjs'
+import Peer from 'peerjs'
 
 // URL del manifiesto DASH (cámbiala por una local si tienes una)
 const DASH_URL =
@@ -38,13 +38,13 @@ export default function App() {
   const playerRef   = useRef(null)   // instancia dashjs.MediaPlayer
 
   // TODO Actividad 5: ref para el <video> de cámara
-  // const cameraVideoRef = useRef(null)
+  const cameraVideoRef = useRef(null)
 
   // TODO Actividad 5: ref para guardar el MediaStream de la cámara
-  // const cameraStreamRef = useRef(null)
+  const cameraStreamRef = useRef(null)
 
   // TODO Actividad 7: ref para la instancia Peer
-  // const peerRef = useRef(null)
+  const peerRef = useRef(null)
 
   // ── Estado: overlays Sesión 1 ─────────────────────────────────────────────
   const [showTitle, setShowTitle] = useState(true)
@@ -55,14 +55,14 @@ export default function App() {
 
   // ── Estado: cámara (Sesión 2) ─────────────────────────────────────────────
   // TODO Actividad 5: estado para activar/desactivar cámara
-  // const [cameraOn, setCameraOn] = useState(false)
+  const [cameraOn, setCameraOn] = useState(false)
 
   // ── Estado: PeerJS (Sesión 2) ─────────────────────────────────────────────
   // TODO Actividad 7: estado para el ID propio del Peer
-  // const [myPeerId, setMyPeerId] = useState('')
+  const [myPeerId, setMyPeerId] = useState('')
 
   // TODO Actividad 8: estado para el ID del receptor al que llamar
-  // const [remotePeerId, setRemotePeerId] = useState('')
+  const [remotePeerId, setRemotePeerId] = useState('')
 
   // ═════════════════════════════════════════════════════════════════════════
   // Actividad 1 · Inicializar DASH player
@@ -119,12 +119,20 @@ export default function App() {
 
     // TODO Actividad 6: dibujar cámara PiP (si cameraOn)
     //   - ctx.drawImage(cameraVideoRef.current, 0, 0, 213, 120)
+    if (cameraOn && cameraVideoRef.current?.readyState >= 2) {
+      const pipW = Math.floor(canvas.width / 4)
+      const pipH = Math.floor(pipW * 9 / 16)
+      // Borde oscuro para separar el PiP del vídeo de fondo
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
+      ctx.fillRect(0, 0, pipW + 4, pipH + 4)
+      ctx.drawImage(cameraVideoRef.current, 2, 2, pipW, pipH)
+    }
 
     rafRef.current = requestAnimationFrame(drawFrame)
   // logoImg en las dependencias hace que el bucle use siempre el valor actual
   // TODO Actividad 4: añadir logoImg a esta lista
   // TODO Actividad 5: añadir cameraOn
-  }, [showTitle, titleText, logoImg]);
+  }, [showTitle, titleText, logoImg, cameraOn]);
 
   // Arrancar/parar RAF cuando el vídeo reproduzca o pause
   useEffect(() => {
@@ -162,7 +170,7 @@ export default function App() {
   // ═════════════════════════════════════════════════════════════════════════
   // Actividad 5 · Capturar cámara y conectar al <video> PiP
   // ════════════════════════════════════
-  async function toggleCamera() {
+  async function startCamera() {
     // TODO Actividad 5:
     // Si cameraOn:
     //   - parar tracks de cameraStreamRef.current
@@ -173,6 +181,15 @@ export default function App() {
     //   - cameraVideoRef.current.srcObject = stream
     //   - await cameraVideoRef.current.play()
     //   - setCameraOn(true)
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true })
+      cameraStreamRef.current = stream
+      cameraVideoRef.current.srcObject = stream
+      await cameraVideoRef.current.play()
+      setCameraOn(true)
+    } catch (err) {
+      console.error('No se pudo acceder a la cámara:', err)
+    }
   }
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -182,6 +199,10 @@ export default function App() {
     // TODO Actividad 7:
     // 1. const peer = new Peer()
     // 2. peer.on('open', id => { peerRef.current = peer; setMyPeerId(id) })
+    const peer = new Peer() // usa el servidor público de PeerJS
+    peerRef.current = peer
+    peer.on('open', id => { peerRef.current = peer; setMyPeerId(id) })
+    peer.on('error', err => console.error('Peer error:', err))
   }
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -191,6 +212,8 @@ export default function App() {
     // TODO Actividad 8:
     // 1. const canvasStream = canvasRef.current.captureStream(30)
     // 2. const call = peerRef.current.call(remotePeerId, canvasStream)
+    const canvasStream = canvasRef.current.captureStream(30)
+    const call = peerRef.current.call(remotePeerId, canvasStream)
   }
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -231,18 +254,18 @@ export default function App() {
         <span className="divider">|</span>
 
         {/* TODO Actividad 5: botón para activar/desactivar cámara */}
-        {/* <button className="btn-action" onClick={toggleCamera}>
-          {cameraOn ? 'Apagar cámara' : 'Activar cámara PiP'}
-        </button> */}
+        <button className="btn-action" onClick={startCamera} disabled={cameraOn}>
+          {cameraOn ? '📷 Cámara activa' : '📷 Activar cámara'}
+        </button>
 
         {/* TODO Actividad 7: mostrar ID propio y botón Conectar Peer */}
-        {/* <button className="btn-action" onClick={initPeer}>Conectar Peer</button>
+        <button className="btn-action" onClick={initPeer}>Conectar Peer</button>
         {myPeerId && (
           <span className="peer-id">Mi ID: <strong>{myPeerId}</strong></span>
-        )} */}
+        )}
 
         {/* TODO Actividad 8: input ID receptor + botón Llamar */}
-        {/* <input
+        <input
           className="ctrl-text"
           type="text"
           value={remotePeerId}
@@ -255,7 +278,7 @@ export default function App() {
           onClick={callReceiver}
         >
           Llamar
-        </button> */}
+        </button>
       </div>
 
       {/* ── Paneles ────────────────────────────────────────────────────── */}
@@ -286,7 +309,7 @@ export default function App() {
 
       {/* <video> oculto para la cámara PiP */}
       {/* TODO Actividad 5: descomentar y añadir ref + muted */}
-      {/* <video ref={cameraVideoRef} muted style={{ display: 'none' }} /> */}
+      <video ref={cameraVideoRef} muted style={{ display: 'none' }} />
     </div>
   )
 }

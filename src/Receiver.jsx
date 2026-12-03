@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 
 // TODO Actividad 9: importar Peer de peerjs
-// import Peer from 'peerjs'
+import Peer from 'peerjs'
 
 export default function Receiver() {
   const remoteVideoRef = useRef(null)
@@ -36,8 +36,23 @@ export default function Receiver() {
     //    })
     //
     // 4. return () => peer.destroy()
+    const peer = new Peer()
+    peer.on('open', id => {
+      setPeerId(id)
+      setStatus('Esperando llamada…')
+    })
+    peer.on('call', call => {
+      call.answer() // responde sin enviar stream de vuelta
+      setStatus('Llamada recibida, conectando…')
+      call.on('stream', remoteStream => {
+        remoteVideoRef.current.srcObject = remoteStream
+        remoteVideoRef.current.play()
+        setStatus('Recibiendo stream ✓')
+      })
+    })
+    peer.on('error', err => console.error('Peer error:', err))
 
-    return () => {}
+    return () => peer.destroy()
   }, [])
 
   // ─────────────────────────────────────────────────────────────────────────
