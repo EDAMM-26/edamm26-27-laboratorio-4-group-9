@@ -17,10 +17,10 @@ import { Link } from 'react-router-dom'
 import './App.css'
 
 // TODO Actividad 1: importar dashjs
-// import * as dashjs from 'dashjs'
+import * as dashjs from 'dashjs'
 
 // TODO Actividad 7: importar Peer de peerjs
-// import Peer from 'peerjs'
+import Peer from 'peerjs'
 
 // URL del manifiesto DASH (cámbiala por una local si tienes una)
 const DASH_URL =
@@ -38,31 +38,31 @@ export default function App() {
   const playerRef   = useRef(null)   // instancia dashjs.MediaPlayer
 
   // TODO Actividad 5: ref para el <video> de cámara
-  // const cameraVideoRef = useRef(null)
+  const cameraVideoRef = useRef(null)
 
   // TODO Actividad 5: ref para guardar el MediaStream de la cámara
-  // const cameraStreamRef = useRef(null)
+  const cameraStreamRef = useRef(null)
 
   // TODO Actividad 7: ref para la instancia Peer
-  // const peerRef = useRef(null)
+  const peerRef = useRef(null)
 
   // ── Estado: overlays Sesión 1 ─────────────────────────────────────────────
   const [showTitle, setShowTitle] = useState(true)
   const [titleText, setTitleText] = useState('EDAMM P3 - WebRTC Live Streaming')
 
   // TODO Actividad 4: estado para la imagen del logo (HTMLImageElement | null)
-  // const [logoImg, setLogoImg] = useState(null)
+  const [logoImg, setLogoImg] = useState(null)
 
   // ── Estado: cámara (Sesión 2) ─────────────────────────────────────────────
   // TODO Actividad 5: estado para activar/desactivar cámara
-  // const [cameraOn, setCameraOn] = useState(false)
+  const [cameraOn, setCameraOn] = useState(false)
 
   // ── Estado: PeerJS (Sesión 2) ─────────────────────────────────────────────
   // TODO Actividad 7: estado para el ID propio del Peer
-  // const [myPeerId, setMyPeerId] = useState('')
+  const [myPeerId, setMyPeerId] = useState('')
 
   // TODO Actividad 8: estado para el ID del receptor al que llamar
-  // const [remotePeerId, setRemotePeerId] = useState('')
+  const [remotePeerId, setRemotePeerId] = useState('')
 
   // ═════════════════════════════════════════════════════════════════════════
   // Actividad 1 · Inicializar DASH player
@@ -71,11 +71,11 @@ export default function App() {
     const video = videoRef.current
     if (!video) return
     // TODO Actividad 1: crear e inicializar el player DASH
-    // const player = dashjs.MediaPlayer().create()
-    // player.initialize(video, DASH_URL, false)
-    // playerRef.current = player
+    const player = dashjs.MediaPlayer().create()
+    player.initialize(video, DASH_URL, false)
+    playerRef.current = player
 
-    // return () => { playerRef.current?.reset() }
+    return () => { playerRef.current?.reset() }
   }, [])
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -86,28 +86,53 @@ export default function App() {
     const canvas = canvasRef.current
     if (!canvas) return
     // TODO Actividad 2: obtener contexto con willReadFrequently
-    // const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
 
     // TODO Actividad 2: dibujar el frame de vídeo
-    // ctx.drawImage(video, 0, 0, CANVAS_W, CANVAS_H)
+    ctx.drawImage(video, 0, 0, CANVAS_W, CANVAS_H)
+    
 
     // TODO Actividad 3: dibujar overlay de título (si showTitle)
     //   - Dibuja un rectángulo oscuro en la parte inferior
     //   - Escribe titleText en blanco encima
-
+    if (showTitle && titleText.trim()) {
+      const pad = 12, textH = 28;
+      // Banda semitransparente en la parte inferior
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+      ctx.fillRect(0, canvas.height - textH - pad * 2,
+      canvas.width, textH + pad * 2);
+      // Texto en blanco
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold ${textH}px sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(titleText, pad, canvas.height - textH / 2 - pad);
+}
     // TODO Actividad 4: dibujar logo (si logoImg)
+    if (logoImg) {
+      const logoW = 72
+      const logoH = logoW * (logoImg.height / logoImg.width)
+      ctx.drawImage(logoImg, CANVAS_W - logoW - 10, 10, logoW, logoH)
+}
     //   - const logoW = 72
     //   - const logoH = logoW * (logoImg.height / logoImg.width)
     //   - ctx.drawImage(logoImg, CANVAS_W - logoW - 10, 10, logoW, logoH)
 
     // TODO Actividad 6: dibujar cámara PiP (si cameraOn)
     //   - ctx.drawImage(cameraVideoRef.current, 0, 0, 213, 120)
+    if (cameraOn && cameraVideoRef.current?.readyState >= 2) {
+      const pipW = Math.floor(canvas.width / 4)
+      const pipH = Math.floor(pipW * 9 / 16)
+      // Borde oscuro para separar el PiP del vídeo de fondo
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
+      ctx.fillRect(0, 0, pipW + 4, pipH + 4)
+      ctx.drawImage(cameraVideoRef.current, 2, 2, pipW, pipH)
+    }
 
     rafRef.current = requestAnimationFrame(drawFrame)
   // logoImg en las dependencias hace que el bucle use siempre el valor actual
   // TODO Actividad 4: añadir logoImg a esta lista
   // TODO Actividad 5: añadir cameraOn
-  }, [showTitle, titleText])
+  }, [showTitle, titleText, logoImg, cameraOn]);
 
   // Arrancar/parar RAF cuando el vídeo reproduzca o pause
   useEffect(() => {
@@ -137,15 +162,15 @@ export default function App() {
     const file = e.target.files[0]
     if (!file) return
     // TODO Actividad 4:
-    // 1. const img = new Image()
-    // 2. img.onload = () => setLogoImg(img)
-    // 3. img.src = URL.createObjectURL(file)
+      const img = new Image()
+      img.onload = () => setLogoImg(img)
+      img.src = URL.createObjectURL(file)
   }
 
   // ═════════════════════════════════════════════════════════════════════════
   // Actividad 5 · Capturar cámara y conectar al <video> PiP
-  // ═════════════════════════════════════════════════════════════════════════
-  async function toggleCamera() {
+  // ════════════════════════════════════
+  async function startCamera() {
     // TODO Actividad 5:
     // Si cameraOn:
     //   - parar tracks de cameraStreamRef.current
@@ -156,6 +181,15 @@ export default function App() {
     //   - cameraVideoRef.current.srcObject = stream
     //   - await cameraVideoRef.current.play()
     //   - setCameraOn(true)
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true })
+      cameraStreamRef.current = stream
+      cameraVideoRef.current.srcObject = stream
+      await cameraVideoRef.current.play()
+      setCameraOn(true)
+    } catch (err) {
+      console.error('No se pudo acceder a la cámara:', err)
+    }
   }
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -165,6 +199,10 @@ export default function App() {
     // TODO Actividad 7:
     // 1. const peer = new Peer()
     // 2. peer.on('open', id => { peerRef.current = peer; setMyPeerId(id) })
+    const peer = new Peer() // usa el servidor público de PeerJS
+    peerRef.current = peer
+    peer.on('open', id => { peerRef.current = peer; setMyPeerId(id) })
+    peer.on('error', err => console.error('Peer error:', err))
   }
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -174,6 +212,8 @@ export default function App() {
     // TODO Actividad 8:
     // 1. const canvasStream = canvasRef.current.captureStream(30)
     // 2. const call = peerRef.current.call(remotePeerId, canvasStream)
+    const canvasStream = canvasRef.current.captureStream(30)
+    const call = peerRef.current.call(remotePeerId, canvasStream)
   }
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -193,39 +233,39 @@ export default function App() {
 
         {/* Actividad 3: checkbox + campo de texto para el título */}
         <label className="ctrl-check">
-          {/*<input type="checkbox"
+          {<input type="checkbox"
             checked={showTitle}
-            onChange={e => setShowTitle(e.target.checked)}/>*/}
+            onChange={e => setShowTitle(e.target.checked)}/>}
           Mostrar título
         </label>
-        {/*<input className="ctrl-text" type="text"
+        {<input className="ctrl-text" type="text"
           value={titleText}
           onChange={e => setTitleText(e.target.value)}
           disabled={!showTitle}
-          placeholder="Texto del título…"/>*/}
+          placeholder="Texto del título…"/>}
 
         <span className="divider">|</span>
 
         {/* Actividad 4: file input para el logo */}
-         {/*<label className="ctrl-file"> Logo:
+         {<label className="ctrl-file"> Logo:
           <input type="file" accept="image/*" onChange={handleLogoFile} />
-        </label>*/}
+        </label>}
 
         <span className="divider">|</span>
 
         {/* TODO Actividad 5: botón para activar/desactivar cámara */}
-        {/* <button className="btn-action" onClick={toggleCamera}>
-          {cameraOn ? 'Apagar cámara' : 'Activar cámara PiP'}
-        </button> */}
+        <button className="btn-action" onClick={startCamera} disabled={cameraOn}>
+          {cameraOn ? '📷 Cámara activa' : '📷 Activar cámara'}
+        </button>
 
         {/* TODO Actividad 7: mostrar ID propio y botón Conectar Peer */}
-        {/* <button className="btn-action" onClick={initPeer}>Conectar Peer</button>
+        <button className="btn-action" onClick={initPeer}>Conectar Peer</button>
         {myPeerId && (
           <span className="peer-id">Mi ID: <strong>{myPeerId}</strong></span>
-        )} */}
+        )}
 
         {/* TODO Actividad 8: input ID receptor + botón Llamar */}
-        {/* <input
+        <input
           className="ctrl-text"
           type="text"
           value={remotePeerId}
@@ -238,7 +278,7 @@ export default function App() {
           onClick={callReceiver}
         >
           Llamar
-        </button> */}
+        </button>
       </div>
 
       {/* ── Paneles ────────────────────────────────────────────────────── */}
@@ -269,7 +309,7 @@ export default function App() {
 
       {/* <video> oculto para la cámara PiP */}
       {/* TODO Actividad 5: descomentar y añadir ref + muted */}
-      {/* <video ref={cameraVideoRef} muted style={{ display: 'none' }} /> */}
+      <video ref={cameraVideoRef} muted style={{ display: 'none' }} />
     </div>
   )
 }
